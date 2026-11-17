@@ -1,0 +1,118 @@
+---
+title: "Model Building"
+format: html
+---
+
+```{r}
+#| include: FALSE
+library(tidyverse)
+library(tidymodels)
+library(readxl)
+```
+
+# About the Data
+
+The data this project is focusing on is the Superstore Dataset found on Kaggle by Juhi Badiyani. It simulates each individual item purchased from a US based superstore selling exclusively office products.
+
+In this dataset, each row corresponds with a purchase of an individual product made by a customer. For orders with multiple products purchased, each individual product has it's own row, but the order number remains the same for the entire order.
+
+The selected variables in this dataset are described below:
+
+| Variable     | Description                                 |              Type |
+|-----------------------------|:-------------------|----------------------:|
+| OrderID      | Order number for the entire purchase made.  |         Character |
+| OrderDate    | Date on which the order was placed.         |              Date |
+| ShipDate     | Date on which the order was shipped.        |              Date |
+| ShipMode     | Method by which the order was shipped.      |            Factor |
+| CustomerID   | ID Assigned to Customer.                    |         Character |
+| CustomerName | Name of customer.                           |         Character |
+| Segment      | Category of purchaser type/purpose.         |            Factor |
+| City         | City in which the order was placed.         |            Factor |
+| State        | State in which the order was placed.        |            Factor |
+| PostalCode   | Postal code in which the order was placed.  |           Numeric |
+| Region       | Region in which the order was placed.       |            Factor |
+| ProductID    | ID assigned to the product.                 |         Character |
+| Category     | Category of the product type.               |            Factor |
+| Subcategory  | Subcategory of the product type.            |            Factor |
+| ProductName  | Full name of the product.                   |         Character |
+| Sales        | Selling price of the product.               |           Numeric |
+| Quantity     | Number of quantity AVAILABLE of the product | Numeric (Integer) |
+| Discount     | Discount available on each product          |           Numeric |
+| Profit       | Profit gained on the product.               |           Numeric |
+
+Note: The raw dataset includes 2 additional variables, RowID and Country, which are both redundant (RowID is just row number, Country is always US), and thus were removed.
+
+For the sake of this project, the response variable will be profit, and the predictor variables will be Region, Segment, Category, and Discount.
+
+# Reading in the Data
+
+The first part of the process is simply reading in the data, and preparing it for use. Since we won't be using all of the variables, I will only keep the ones we are working with. Also, there are some warnings showing up when you run this code, but it is in regards to PostalCode, which isn't relevant to this project.
+
+Notably, since I already wrote the preprocessing code in the previous assignment
+
+```{r}
+
+
+store_df <- read_excel("../data/ussuperstoredata.xls",skip = 1, col_names = 
+                         c("RowID","OrderID","OrderDate","ShipDate",
+                           "ShipMode","CustomerID","CustomerName",
+                           "Segment","Country","City","State","PostalCode",
+                           "Region","ProductID","Category","Subcategory",
+                           "ProductName","Sales","Quantity","Discount","Profit"))|>
+                           select("Segment","Region","Category",
+                                  "Discount","Profit")|>
+  mutate(across(c("Segment","Region", "Category"), as.factor))
+
+saveRDS(store_df,file="../data/store_df.rds")
+```
+
+# Train/Test Split
+
+Next, we'll create our train and test split for our models. We'll be using a 70/30 split, with the training data being used with internal cross-validation to find the best model within each family, and the testing data will be used to compare the two best models.
+
+```{r}
+set.seed(558)
+
+store_split <- initial_split(store_df, prop = 0.7)
+
+store_train <- training(store_split)
+store_test <- testing(store_split)
+```
+
+# Cross Validation Folds
+
+We will now divide the training data into 5 folds for cross-validation. For each family of models, we will tune our values over the cross validation folds.
+
+```{r}
+set.seed(558)
+
+store_folds <- vfold_cv(store_train, v = 5)
+```
+
+# Creating the Models
+
+Now we'll create our models for comparison. As mentioned above, the response variable will be Profit, and the predictor variables will be Region, Segment, Category, and Discount. We'll be using two families of models: Regression Tree and Random Forest. The metric we'll be using is RMSE, which is appropriate because our response variable is a numeric variable.
+
+## Creating the Basic Recipe
+
+First, we'll create the basic recipe that the models will act on. Based on the last project, it seems there is an interaction effect, so we will include that in our model.
+
+```{r}
+store_recipe <- recipe(
+  Profit ~ .,
+  data = store_train
+) |>
+  step_normalize(all_numeric_predictors()) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_interact(terms = ~ all_predictors():all_predictors()) |>
+  step_zv(all_predictors())
+  
+```
+
+## Regression Tree
+
+ELEPHANT INSERT THOROUGH EXPLANATION HERE
+
+```{r}
+
+```

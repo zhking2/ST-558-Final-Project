@@ -3,6 +3,8 @@ title: "Model Building"
 format: html
 ---
 
+\<\<\<\<\<\<\< HEAD
+
 ```{r}
 #| include: FALSE
 library(tidyverse)
@@ -58,11 +60,7 @@ store_df <- read_excel("../data/ussuperstoredata.xls",skip = 1, col_names =
                            "ShipMode","CustomerID","CustomerName",
                            "Segment","Country","City","State","PostalCode",
                            "Region","ProductID","Category","Subcategory",
-                           "ProductName","Sales","Quantity","Discount","Profit"))|>
-                           select("Segment","Region","Category",
-                                  "Discount","Profit")|>
-  mutate(across(c("Segment","Region", "Category"), as.factor))
-
+                           "ProductName","Sales","Quantity","Discount","Profit"))
 saveRDS(store_df,file="../data/store_df.rds")
 ```
 
@@ -98,10 +96,20 @@ Now we'll create our models for comparison. As mentioned above, the response var
 First, we'll create the basic recipe that the models will act on. Based on the last project, it seems there is an interaction effect, so we will include that in our model.
 
 ```{r}
+vars_to_remove <- c(
+  "RowID", "OrderID", "OrderDate", "ShipDate",
+  "ShipMode", "CustomerID", "CustomerName",
+  "Country", "City", "State", "PostalCode",
+  "ProductID", "Subcategory",
+  "ProductName", "Sales", "Quantity"
+)
+
 store_recipe <- recipe(
   Profit ~ .,
   data = store_train
 ) |>
+  step_mutate(across(c(Segment, Region, Category), factor)) |>
+  step_rm(all_of(vars_to_remove)) |>
   step_normalize(all_numeric_predictors()) |>
   step_dummy(all_nominal_predictors()) |>
   step_interact(terms = ~ all_predictors():all_predictors()) |>
@@ -113,6 +121,51 @@ store_recipe <- recipe(
 
 ELEPHANT INSERT THOROUGH EXPLANATION HERE
 
-```{r}
+We'll start by choosing which hyperparameters to tune.
 
+```{r}
+rt_tune_spec <- decision_tree(
+  cost_complexity = tune(),
+  tree_depth = tune()
+) |>
+  set_engine("rpart") |>
+  set_mode("regression")
+```
+
+Next, we'll set up our grid.
+
+```{r}
+rt_tree_grid <- grid_regular(cost_complexity(),
+                             tree_depth(),
+                             levels = 5)
+```
+
+Now we'll set the seed for reproducibility again, and then combine all our our parts into our workflow.
+
+```{r}
+set.seed(558)
+
+rt_wf <- workflow() |>
+  add_model(rt_tune_spec) |>
+  add_recipe(store_recipe)
+```
+
+Next, we'll set up our resampling.
+
+```{r}
+rt_res <- rt_wf |>
+  tune_grid(
+    resamples = store_folds,
+    grid = rt_tree_grid
+  )
+
+```
+
+Finally, we'll collect our metrics, and choose the best model based on the RMSE value.
+
+```{r}
+rt_res |> collect_metrics()
+best_rt <- rt_res |>
+  select_best(metric = "rmse")
+best_rt
 ```

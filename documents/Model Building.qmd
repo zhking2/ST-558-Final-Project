@@ -3,8 +3,6 @@ title: "Model Building"
 format: html
 ---
 
-\<\<\<\<\<\<\< HEAD
-
 ```{r}
 #| include: FALSE
 library(tidyverse)
@@ -105,10 +103,7 @@ vars_to_remove <- c(
   "ProductName", "Sales", "Quantity"
 )
 
-store_recipe <- recipe(
-  Profit ~ .,
-  data = store_train
-) |>
+store_recipe <- recipe(Profit ~ ., data = store_train) |>
   step_mutate(across(c(Segment, Region, Category), factor)) |>
   step_rm(all_of(vars_to_remove)) |>
   step_normalize(all_numeric_predictors()) |>

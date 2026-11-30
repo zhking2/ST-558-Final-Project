@@ -10,6 +10,7 @@ format: html
 library(tidyverse)
 library(tidymodels)
 library(readxl)
+library(ranger)
 ```
 
 # About the Data
@@ -117,11 +118,11 @@ store_recipe <- recipe(
   
 ```
 
-## Regression Tree
+## Regression Tree Model
 
 ELEPHANT INSERT THOROUGH EXPLANATION HERE
 
-We'll start by choosing which hyperparameters to tune.
+We'll start by choosing which hyper-parameters to tune.
 
 ```{r}
 rt_tune_spec <- decision_tree(
@@ -167,5 +168,83 @@ Finally, we'll collect our metrics, and choose the best model based on the RMSE 
 rt_res |> collect_metrics()
 best_rt <- rt_res |>
   select_best(metric = "rmse")
-best_rt
+best_rt_wf <- rt_wf |>
+  finalize_workflow(best_rt)
+```
+
+## Random Forest Model
+
+INSERT THOROUGH EXPLANATION HERE
+
+First step is to determine how many cores our computer has, to speed up computation.
+
+```{r}
+cores <- parallel::detectCores()
+```
+
+Next, we'll set up our random forest model, setting up the tuning grid for hyper-parameters mtry and min_n.
+
+```{r}
+rf_mod <- 
+  rand_forest(mtry = tune(), min_n = tune(), trees = 1000) |> 
+  set_engine("ranger", num.threads = cores) |> 
+  set_mode("regression")
+
+```
+
+Now we'll set the seed for reproducibility again, combine the workflow, and do our resampling
+
+```{r}
+set.seed(558)
+store_metric <- metric_set(rmse, mae)
+
+rf_wf <- 
+  workflow() |> 
+  add_model(rf_mod) |> 
+  add_recipe(store_recipe)
+
+rf_res <- 
+  rf_wf |> 
+  tune_grid(store_folds,
+            grid = 25,
+            control = control_grid(save_pred = TRUE),
+            metrics = store_metric)
+
+```
+
+Finally, we'll collect our metrics again, and choose the best model based on the RMSE.
+
+```{r}
+rf_res |> collect_metrics()
+best_rf <- rf_res |>
+  select_best(metric = "rmse")
+best_rf_wf <- rf_wf |>
+  finalize_workflow(best_rf)
+
+
+```
+
+## Comparing Best Models
+
+First, we'll fit both of our best models onto the test data using our established final workflows, and combine their metrics into a single table to determine which is the best fit.
+
+```{r}
+best_rt_fit <- best_rt_wf |>
+  last_fit(store_split, metrics = store_metric)
+best_rf_fit <- best_rf_wf |>
+  last_fit(store_split, metrics = store_metric)
+
+best_fits <- bind_rows(
+  "Decision Tree" = collect_metrics(best_rt_fit),
+  "Random Forest" = collect_metrics(best_rf_fit),
+  .id = "model"
+)
+
+best_fits
+```
+
+Looks like Random Forest is the winner! We'll finally fit that on the entire dataset.
+
+```{r}
+final_fit <- fit(best_rf_wf, data = store_df)
 ```

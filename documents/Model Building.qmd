@@ -20,7 +20,7 @@ In this dataset, each row corresponds with a purchase of an individual product m
 The selected variables in this dataset are described below:
 
 | Variable     | Description                                 |              Type |
-|-----------------------------|:-------------------|----------------------:|
+|--------------|:--------------------------------------------|------------------:|
 | OrderID      | Order number for the entire purchase made.  |         Character |
 | OrderDate    | Date on which the order was placed.         |              Date |
 | ShipDate     | Date on which the order was shipped.        |              Date |

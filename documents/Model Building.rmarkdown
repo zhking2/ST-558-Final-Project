@@ -1,0 +1,247 @@
+---
+title: "Model Building"
+format: html
+---
+
+```{r}
+#| include: FALSE
+library(tidyverse)
+library(tidymodels)
+library(readxl)
+library(ranger)
+```
+
+# About the Data
+
+The data this project is focusing on is the Superstore Dataset found on Kaggle by Juhi Badiyani. It simulates each individual item purchased from a US based superstore selling exclusively office products.
+
+In this dataset, each row corresponds with a purchase of an individual product made by a customer. For orders with multiple products purchased, each individual product has it's own row, but the order number remains the same for the entire order.
+
+The selected variables in this dataset are described below:
+
+| Variable     | Description                                 |              Type |
+|--------------|:--------------------------------------------|------------------:|
+| OrderID      | Order number for the entire purchase made.  |         Character |
+| OrderDate    | Date on which the order was placed.         |              Date |
+| ShipDate     | Date on which the order was shipped.        |              Date |
+| ShipMode     | Method by which the order was shipped.      |            Factor |
+| CustomerID   | ID Assigned to Customer.                    |         Character |
+| CustomerName | Name of customer.                           |         Character |
+| Segment      | Category of purchaser type/purpose.         |            Factor |
+| City         | City in which the order was placed.         |            Factor |
+| State        | State in which the order was placed.        |            Factor |
+| PostalCode   | Postal code in which the order was placed.  |           Numeric |
+| Region       | Region in which the order was placed.       |            Factor |
+| ProductID    | ID assigned to the product.                 |         Character |
+| Category     | Category of the product type.               |            Factor |
+| Subcategory  | Subcategory of the product type.            |            Factor |
+| ProductName  | Full name of the product.                   |         Character |
+| Sales        | Selling price of the product.               |           Numeric |
+| Quantity     | Number of quantity AVAILABLE of the product | Numeric (Integer) |
+| Discount     | Discount available on each product          |           Numeric |
+| Profit       | Profit gained on the product.               |           Numeric |
+
+Note: The raw dataset includes 2 additional variables, RowID and Country, which are both redundant (RowID is just row number, Country is always US), and thus were removed.
+
+For the sake of this project, the response variable will be profit, and the predictor variables will be Region, Segment, Category, and Discount.
+
+# Reading in the Data
+
+The first part of the process is simply reading in the data, and preparing it for use. Since we won't be using all of the variables, I will only keep the ones we are working with. Also, there are some warnings showing up when you run this code, but it is in regards to PostalCode, which isn't relevant to this project.
+
+Notably, since I already wrote the preprocessing code in the previous assignment
+
+```{r}
+
+
+store_df <- read_excel("../data/ussuperstoredata.xls",skip = 1, col_names = 
+                         c("RowID","OrderID","OrderDate","ShipDate",
+                           "ShipMode","CustomerID","CustomerName",
+                           "Segment","Country","City","State","PostalCode",
+                           "Region","ProductID","Category","Subcategory",
+                           "ProductName","Sales","Quantity","Discount","Profit"))
+saveRDS(store_df,file="../data/store_df.rds")
+```
+
+# Train/Test Split
+
+Next, we'll create our train and test split for our models. We'll be using a 70/30 split, with the training data being used with internal cross-validation to find the best model within each family, and the testing data will be used to compare the two best models.
+
+```{r}
+set.seed(558)
+
+store_split <- initial_split(store_df, prop = 0.7)
+
+store_train <- training(store_split)
+store_test <- testing(store_split)
+```
+
+# Cross Validation Folds
+
+We will now divide the training data into 5 folds for cross-validation. For each family of models, we will tune our values over the cross validation folds.
+
+```{r}
+set.seed(558)
+
+store_folds <- vfold_cv(store_train, v = 5)
+```
+
+# Creating the Models
+
+Now we'll create our models for comparison. As mentioned above, the response variable will be Profit, and the predictor variables will be Region, Segment, Category, and Discount. We'll be using two families of models: Regression Tree and Random Forest. The metric we'll be using is RMSE, which is appropriate because our response variable is a numeric variable.
+
+## Creating the Basic Recipe
+
+First, we'll create the basic recipe that the models will act on. Based on the last project, it seems there is an interaction effect, so we will include that in our model.
+
+```{r}
+vars_to_remove <- c(
+  "RowID", "OrderID", "OrderDate", "ShipDate",
+  "ShipMode", "CustomerID", "CustomerName",
+  "Country", "City", "State", "PostalCode",
+  "ProductID", "Subcategory",
+  "ProductName", "Sales", "Quantity"
+)
+
+store_recipe <- recipe(Profit ~ ., data = store_train) |>
+  step_mutate(across(c(Segment, Region, Category), factor)) |>
+  step_rm(all_of(vars_to_remove)) |>
+  step_normalize(all_numeric_predictors()) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_interact(terms = ~ all_predictors():all_predictors()) |>
+  step_zv(all_predictors())
+  
+```
+
+## Regression Tree Model
+
+ELEPHANT INSERT THOROUGH EXPLANATION HERE
+
+We'll start by choosing which hyper-parameters to tune.
+
+```{r}
+rt_tune_spec <- decision_tree(
+  cost_complexity = tune(),
+  tree_depth = tune()
+) |>
+  set_engine("rpart") |>
+  set_mode("regression")
+```
+
+Next, we'll set up our grid.
+
+```{r}
+rt_tree_grid <- grid_regular(cost_complexity(),
+                             tree_depth(),
+                             levels = 5)
+```
+
+Now we'll set the seed for reproducibility again, and then combine all our our parts into our workflow.
+
+```{r}
+set.seed(558)
+
+rt_wf <- workflow() |>
+  add_model(rt_tune_spec) |>
+  add_recipe(store_recipe)
+```
+
+Next, we'll set up our resampling.
+
+```{r}
+rt_res <- rt_wf |>
+  tune_grid(
+    resamples = store_folds,
+    grid = rt_tree_grid
+  )
+
+```
+
+Finally, we'll collect our metrics, and choose the best model based on the RMSE value.
+
+```{r}
+rt_res |> collect_metrics()
+best_rt <- rt_res |>
+  select_best(metric = "rmse")
+best_rt_wf <- rt_wf |>
+  finalize_workflow(best_rt)
+```
+
+## Random Forest Model
+
+INSERT THOROUGH EXPLANATION HERE
+
+First step is to determine how many cores our computer has, to speed up computation.
+
+```{r}
+cores <- parallel::detectCores()
+```
+
+Next, we'll set up our random forest model, setting up the tuning grid for hyper-parameters mtry and min_n.
+
+```{r}
+rf_mod <- 
+  rand_forest(mtry = tune(), min_n = tune(), trees = 1000) |> 
+  set_engine("ranger", num.threads = cores) |> 
+  set_mode("regression")
+
+```
+
+Now we'll set the seed for reproducibility again, combine the workflow, and do our resampling
+
+```{r}
+set.seed(558)
+store_metric <- metric_set(rmse, mae)
+
+rf_wf <- 
+  workflow() |> 
+  add_model(rf_mod) |> 
+  add_recipe(store_recipe)
+
+rf_res <- 
+  rf_wf |> 
+  tune_grid(store_folds,
+            grid = 25,
+            control = control_grid(save_pred = TRUE),
+            metrics = store_metric)
+
+```
+
+Finally, we'll collect our metrics again, and choose the best model based on the RMSE.
+
+```{r}
+rf_res |> collect_metrics()
+best_rf <- rf_res |>
+  select_best(metric = "rmse")
+best_rf_wf <- rf_wf |>
+  finalize_workflow(best_rf)
+
+
+```
+
+## Comparing Best Models
+
+First, we'll fit both of our best models onto the test data using our established final workflows, and combine their metrics into a single table to determine which is the best fit.
+
+```{r}
+best_rt_fit <- best_rt_wf |>
+  last_fit(store_split, metrics = store_metric)
+best_rf_fit <- best_rf_wf |>
+  last_fit(store_split, metrics = store_metric)
+
+best_fits <- bind_rows(
+  "Decision Tree" = collect_metrics(best_rt_fit),
+  "Random Forest" = collect_metrics(best_rf_fit),
+  .id = "model"
+)
+
+best_fits
+```
+
+Looks like Random Forest is the winner! We'll finally fit that on the entire dataset.
+
+```{r}
+final_fit <- fit(best_rf_wf, data = store_df)
+saveRDS(final_fit,file="../data/final_fit.rds")
+```
+

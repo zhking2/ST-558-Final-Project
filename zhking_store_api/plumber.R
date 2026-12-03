@@ -104,3 +104,27 @@ function(Region = default_region,
     list(error = paste("Prediction failed:", conditionMessage(e)))
   })
 }
+
+
+# Check /info endpoint:
+# httr::GET("http://127.0.0.1:8000/info") |> httr::content(as = "parsed")
+#
+# Example 1: All default values (most frequent Region, Segment, Category; mean Discount)
+# httr::GET("http://127.0.0.1:8000/pred") |> httr::content(as = "parsed")
+#
+# Example 2: Override Discount and Category while keeping defaults for Region and Segment
+# httr::GET(
+#   "http://127.0.0.1:8000/pred",
+#   query = list(Category = "Technology", Discount = 0.2)
+# ) |> httr::content(as = "parsed")
+#
+# Example 3: Specify all four predictors explicitly
+# httr::GET(
+#   "http://127.0.0.1:8000/pred",
+#   query = list(
+#     Region = "West",
+#     Segment = "Consumer",
+#     Category = "Office Supplies",
+#     Discount = 0.15
+#   )
+# ) |> httr::content(as = "parsed")

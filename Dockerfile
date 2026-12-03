@@ -6,10 +6,11 @@ RUN apt-get update -qq && apt-get install -y  libssl-dev  libcurl4-gnutls-dev  l
     
     
 # install plumber, GGally
-RUN R -e "install.packages(c('GGally', 'leaflet', 'plumber'))"
+RUN R -e "install.packages(c('tidyverse', 'tidymodels', 'janitor', 'httr', 'ranger', 'plumber'))"
 
 # copy myAPI.R from the current directory into the container
-COPY myAPI.R myAPI.R
+COPY zhking_store_api/plumber.R zhking_store_api/plumber.R
+COPY data/ussuperstoredata.xls data/ussuperstoredata.xls
 
 # open port to traffic
 EXPOSE 8000

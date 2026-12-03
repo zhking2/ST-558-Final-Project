@@ -20,7 +20,7 @@ In this dataset, each row corresponds with a purchase of an individual product m
 The selected variables in this dataset are described below:
 
 | Variable     | Description                                 |              Type |
-|--------------|:--------------------------------------------|------------------:|
+|-----------------|:--------------------------------------|----------------:|
 | OrderID      | Order number for the entire purchase made.  |         Character |
 | OrderDate    | Date on which the order was placed.         |              Date |
 | ShipDate     | Date on which the order was shipped.        |              Date |
@@ -95,17 +95,8 @@ Now we'll create our models for comparison. As mentioned above, the response var
 First, we'll create the basic recipe that the models will act on. Based on the last project, it seems there is an interaction effect, so we will include that in our model.
 
 ```{r}
-vars_to_remove <- c(
-  "RowID", "OrderID", "OrderDate", "ShipDate",
-  "ShipMode", "CustomerID", "CustomerName",
-  "Country", "City", "State", "PostalCode",
-  "ProductID", "Subcategory",
-  "ProductName", "Sales", "Quantity"
-)
-
-store_recipe <- recipe(Profit ~ ., data = store_train) |>
+store_recipe <- recipe(Profit ~ Region + Segment + Category + Discount, data = store_train) |>
   step_mutate(across(c(Segment, Region, Category), factor)) |>
-  step_rm(all_of(vars_to_remove)) |>
   step_normalize(all_numeric_predictors()) |>
   step_dummy(all_nominal_predictors()) |>
   step_interact(terms = ~ all_predictors():all_predictors()) |>

@@ -20,7 +20,7 @@ In this dataset, each row corresponds with a purchase of an individual product m
 The selected variables in this dataset are described below:
 
 | Variable     | Description                                 |              Type |
-|-----------------|:--------------------------------------|----------------:|
+|------------------|:------------------------------------|-----------------:|
 | OrderID      | Order number for the entire purchase made.  |         Character |
 | OrderDate    | Date on which the order was placed.         |              Date |
 | ShipDate     | Date on which the order was shipped.        |              Date |
@@ -106,7 +106,7 @@ store_recipe <- recipe(Profit ~ Region + Segment + Category + Discount, data = s
 
 ## Regression Tree Model
 
-ELEPHANT INSERT THOROUGH EXPLANATION HERE
+A regression tree splits the predictor space into disjoint regions via a series of binary splits of the observations, where at the end each split has a different constant value predicted. They work well because they can capture non-linear relationships, which standard linear models obviously can't. They can also have higher-order interactions without manually adding each term.
 
 We'll start by choosing which hyper-parameters to tune.
 
@@ -160,7 +160,7 @@ best_rt_wf <- rt_wf |>
 
 ## Random Forest Model
 
-INSERT THOROUGH EXPLANATION HERE
+A random forest model creates many regression trees based on bootstrap samples of the data, and then averages the predictions of all of the trees. This model works well because it randomly samples a different subset of the potential predictors for each tree, which reduces variance.
 
 First step is to determine how many cores our computer has, to speed up computation.
 
